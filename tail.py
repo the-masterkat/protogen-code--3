@@ -49,7 +49,8 @@ def draw_to_tail(color_list):
                 red = round(255 * (length - 1 - location) / (length - 1))
                 blue = round(255 * location / (length - 1))
 
-            frame.extend((color_list[location][0], color_list[location][1], color_list[location][2]))
+            color = color_list[location] if location < len(color_list) else (0, 0, 0)
+            frame.extend((color[0], color[1], color[2]))
 
         ser.write(frame)
         ser.flush()
