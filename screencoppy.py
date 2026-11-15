@@ -76,6 +76,8 @@ def _portal_request(connection, method, parameters, token, Gio, GLib):
 
 
 class _WaylandMonitorCapture:
+    _FRAME_TIMEOUT_SECONDS = 30
+
     def __init__(self) -> None:
         try:
             import gi
@@ -184,6 +186,12 @@ class _WaylandMonitorCapture:
             raise RuntimeError("GStreamer needs the pipewiresrc, videoconvert, and appsink plugins.")
 
         source.set_property("fd", self._pipewire_fd)
+        bufferpool_property = source.find_property("use-bufferpool")
+        if bufferpool_property is not None:
+            source.set_property("use-bufferpool", False)
+        keepalive_property = source.find_property("keepalive-time")
+        if keepalive_property is not None:
+            source.set_property("keepalive-time", 100)
         pipewire_serial = stream_properties.get("pipewire-serial")
         if pipewire_serial is not None and source.find_property("target-object") is not None:
             source.set_property("target-object", str(pipewire_serial))
@@ -204,7 +212,9 @@ class _WaylandMonitorCapture:
             raise RuntimeError("Could not start the PipeWire screenshot pipeline.")
 
     def capture(self, output_path: str) -> None:
-        sample = self._appsink.emit("try-pull-sample", 5 * self._Gst.SECOND)
+        sample = self._appsink.emit(
+            "try-pull-sample", self._FRAME_TIMEOUT_SECONDS * self._Gst.SECOND
+        )
         if sample is None:
             message = self._pipeline.get_bus().timed_pop_filtered(
                 0, self._Gst.MessageType.ERROR | self._Gst.MessageType.EOS
@@ -214,8 +224,8 @@ class _WaylandMonitorCapture:
                 detail = f" ({debug})" if debug else ""
                 raise RuntimeError(f"PipeWire capture failed: {error.message}{detail}")
             raise RuntimeError(
-                "Timed out waiting for a frame from the selected monitor. "
-                "Check that the desktop screen-sharing prompt was accepted."
+                f"No frame received from the selected monitor within "
+                f"{self._FRAME_TIMEOUT_SECONDS} seconds after screen sharing was approved."
             )
 
         caps = sample.get_caps()
@@ -353,14 +363,46 @@ def capture_loop(output_path: str = "screenshot.bmp", interval_seconds: float = 
     if interval_seconds < 0:
         raise ValueError("interval_seconds must be non-negative.")
 
+    debug = os.environ.get("SCREENCOPPY_DEBUG") == "1"
+    frame_number = 0
+    previous_pixels = None
+    previous_source_pixels = None
     try:
         with tail.TailConnection() as connection:
             while True:
+                frame_number += 1
+                if debug:
+                    print(f"Frame {frame_number}: capturing", flush=True)
                 capture_screen(output_path)
                 with Image.open(output_path) as image:
+                    source_size = image.size
+                    source_pixels = image.convert("RGB").tobytes() if debug else None
                     resized_image = image.resize((20, 15))
+                pixels = resized_image.tobytes()
+                if previous_pixels is None:
+                    pixel_change = "first frame"
+                else:
+                    pixel_change = "changed" if pixels != previous_pixels else "unchanged"
+                previous_pixels = pixels
+                if debug:
+                    if previous_source_pixels is None:
+                        source_change = "first frame"
+                    else:
+                        source_change = (
+                            "changed" if source_pixels != previous_source_pixels else "unchanged"
+                        )
+                    previous_source_pixels = source_pixels
                 resized_image.save(output_path, format="BMP")
+                if debug:
+                    print(
+                        f"Frame {frame_number}: captured {source_size} "
+                        f"(source {source_change}; LED image {pixel_change})",
+                        flush=True,
+                    )
+                    print(f"Frame {frame_number}: sending to Arduino", flush=True)
                 draw.draw_image_to_tail(output_path, connection)
+                if debug:
+                    print(f"Frame {frame_number}: sent", flush=True)
                 os.remove(output_path)
                 time.sleep(interval_seconds)
     except KeyboardInterrupt:

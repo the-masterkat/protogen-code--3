@@ -27,7 +27,12 @@ class TailConnection:
                 raise ValueError(f"{selected_port!r} is not in the listed serial ports.")
 
         print(f"Using {selected_port}")
-        ser = serial.Serial(port=selected_port, baudrate=115200, timeout=5)
+        ser = serial.Serial(
+            port=selected_port,
+            baudrate=115200,
+            timeout=5,
+            write_timeout=5,
+        )
         ready = None
         try:
             ready = ser.readline().decode("ascii").strip()
@@ -47,7 +52,12 @@ class TailConnection:
             color = color_list[location] if location < len(color_list) else (0, 0, 0)
             frame.extend((color[0], color[1], color[2]))
 
-        written = self._serial.write(frame)
+        try:
+            written = self._serial.write(frame)
+        except serial.SerialTimeoutException as exc:
+            raise RuntimeError(
+                "Timed out sending a frame to the Arduino; check its USB connection."
+            ) from exc
         if written != len(frame):
             raise RuntimeError(f"Sent {written} of {len(frame)} frame bytes.")
 

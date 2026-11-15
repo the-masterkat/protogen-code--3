@@ -1,0 +1,40 @@
+# Source - https://stackoverflow.com/a/43778126
+# Posted by Elouarn Laine, modified by community. See post 'Timeline' for change history
+# Retrieved 2026-11-15, License - CC BY-SA 3.0
+
+from pathlib import Path
+
+import cv2
+
+OUTPUT_DIR = Path("files")
+OUTPUT_PATH = OUTPUT_DIR / "captured_image.png"
+
+
+def process_image(image_path):
+    pass
+
+
+if __name__ == '__main__':
+
+    cam = cv2.VideoCapture(1)
+    try:
+        if not cam.isOpened():
+            raise SystemExit(
+                "Could not open camera 0. Check that it is connected and not in use by another application."
+            )
+
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+        while True:
+            ret, img = cam.read()
+            if not ret or img is None:
+                raise SystemExit("The camera opened but did not provide a frame.")
+
+            if not cv2.imwrite(str(OUTPUT_PATH), img):
+                raise RuntimeError(f"Could not save camera frame to {OUTPUT_PATH}.")
+            try:
+                process_image(OUTPUT_PATH)
+            finally:
+                OUTPUT_PATH.unlink(missing_ok=True)
+    finally:
+        cam.release()
