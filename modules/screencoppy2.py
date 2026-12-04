@@ -5,11 +5,11 @@
 from pathlib import Path
 import argparse
 import cv2
-import draw
 import pygame
-import tail
 
-OUTPUT_DIR = Path("files")
+from . import draw, tail
+
+OUTPUT_DIR = Path(__file__).resolve().parent.parent / "images"
 OUTPUT_PATH = OUTPUT_DIR / "captured_image.bmp"
 LED_SIZE = (20, 15)
 PREVIEW_SIZE = (800, 600)
@@ -82,20 +82,23 @@ def find_obs_virtual_camera():
     )
 
 
-if __name__ == '__main__':
-
-    show_preview_window = parse_args()
+def run_screen_copy(
+    should_quit=None,
+    on_frame=None,
+    on_source_frame=None,
+    show_preview_window=False,
+):
     cam = None
-    try:
-        if show_preview_window:
-            pygame.init()
+    if show_preview_window:
+        pygame.init()
 
+    try:
         with tail.TailConnection() as connection:
             try:
                 camera_path = find_obs_virtual_camera()
                 cam = cv2.VideoCapture(str(camera_path), cv2.CAP_V4L2)
                 if not cam.isOpened():
-                    raise SystemExit(
+                    raise RuntimeError(
                         f"Could not open OBS Virtual Camera at {camera_path}. "
                         "Check that OBS Virtual Camera is enabled and not in use by another application."
                     )
@@ -108,6 +111,9 @@ if __name__ == '__main__':
 
                 running = True
                 while running:
+                    if should_quit is not None and should_quit():
+                        break
+
                     if show_preview_window:
                         for event in pygame.event.get():
                             if event.type == pygame.QUIT:
@@ -119,25 +125,31 @@ if __name__ == '__main__':
                     if not ret or img is None:
                         raise RuntimeError("The camera opened but did not provide a frame.")
 
+                    if on_source_frame is not None:
+                        on_source_frame(img)
                     image = process_image(img)
                     if show_preview_window:
                         show_preview(screen, image)
                     if not cv2.imwrite(str(OUTPUT_PATH), image):
                         raise RuntimeError(f"Could not save camera frame to {OUTPUT_PATH}.")
-                    draw.draw_image_to_tail(str(OUTPUT_PATH), connection)
+                    pixels = draw.draw_image_to_tail(str(OUTPUT_PATH), connection)
+                    if on_frame is not None:
+                        on_frame(pixels)
                     if show_preview_window:
                         clock.tick(30)
+
+                connection.send([(0, 0, 0)] * tail.LED_COUNT)
             except KeyboardInterrupt:
-                connection.send(make_error_frame())
+                connection.send([(0, 0, 0)] * tail.LED_COUNT)
             except (RuntimeError, SystemExit, cv2.error):
                 connection.send(make_error_frame())
                 raise
-            else:
-                connection.send(make_error_frame())
-    except KeyboardInterrupt:
-        pass
     finally:
         if cam is not None:
             cam.release()
         if show_preview_window:
             pygame.quit()
+
+
+if __name__ == "__main__":
+    run_screen_copy(show_preview_window=parse_args())

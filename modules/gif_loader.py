@@ -1,12 +1,13 @@
 
 import argparse
 from PIL import Image
-import draw
-import tail
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-DEFAULT_GIF_PATH = "badapple_test_1.gif"
+from . import draw, tail
+
+
+DEFAULT_GIF_PATH = Path(__file__).resolve().parent.parent / "images" / "badapple_test_1.gif"
 
 
 def play_gif(file_path=DEFAULT_GIF_PATH, preview=False, should_quit=None, on_frame=None):
@@ -16,9 +17,15 @@ def play_gif(file_path=DEFAULT_GIF_PATH, preview=False, should_quit=None, on_fra
 
     with tail.TailConnection(preview=preview) as connection:
         with TemporaryDirectory(prefix="protogen-frames-") as temp_dir:
+            def stop_if_requested():
+                if should_quit is None or not should_quit():
+                    return False
+                connection.send([(0, 0, 0)] * tail.LED_COUNT)
+                return True
+
             while True:
                 for frame_number in range(total_frames):
-                    if should_quit is not None and should_quit():
+                    if stop_if_requested():
                         return
 
                     frame_path = Path(temp_dir) / f"frame_{frame_number}.bmp"
@@ -26,7 +33,7 @@ def play_gif(file_path=DEFAULT_GIF_PATH, preview=False, should_quit=None, on_fra
                         im.seek(frame_number)
                         im.convert("RGB").save(frame_path, "BMP")
                     try:
-                        if should_quit is not None and should_quit():
+                        if stop_if_requested():
                             return
                         pixels = draw.draw_image_to_tail(str(frame_path), connection)
                         if on_frame is not None:

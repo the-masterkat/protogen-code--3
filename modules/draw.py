@@ -2,14 +2,15 @@ import serial
 import random
 from serial.tools import list_ports
 from PIL import Image
-import tail
+from . import tail
 
 
 def draw_image_to_tail(image_path, connection=None):
     maxx = 300
     pixels = []
     invterted = False
-    with Image.open(image_path) as img:
+    with Image.open(image_path) as source:
+        img = source.convert("RGB")
         num = 0
         # Read pixels row by row to match a horizontally wired LED matrix.
         for y in range(img.height):

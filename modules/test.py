@@ -2,7 +2,7 @@ import serial
 import random
 from serial.tools import list_ports
 from PIL import Image
-import tail
+from . import tail
 
 pixels = []
 for y in range(5):
