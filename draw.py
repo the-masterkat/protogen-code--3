@@ -37,5 +37,6 @@ def draw_image_to_tail(image_path, connection=None):
         tail.draw_to_tail(pixels)
     else:
         connection.send(pixels)
+    return pixels
 
 

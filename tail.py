@@ -137,3 +137,4 @@ class TailConnection:
 def draw_to_tail(color_list):
     with TailConnection() as connection:
         connection.send(color_list)
+        return color_list
