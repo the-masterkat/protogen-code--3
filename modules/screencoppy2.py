@@ -4,6 +4,7 @@
 
 from pathlib import Path
 import argparse
+import sys
 import cv2
 import pygame
 
@@ -72,6 +73,12 @@ def make_error_frame():
 
 
 def find_obs_virtual_camera():
+    if sys.platform == "win32":
+        raise SystemExit(
+            "OBS Virtual Camera screen copy currently requires Linux and is "
+            "unavailable on Windows."
+        )
+
     video_devices = Path("/sys/class/video4linux")
     for name_file in video_devices.glob("video*/name"):
         if "obs virtual camera" in name_file.read_text(encoding="utf-8").casefold():

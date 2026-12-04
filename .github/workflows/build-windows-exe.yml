@@ -1,0 +1,59 @@
+name: Build Windows and Linux executables
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "*.py"
+      - "**/*.py"
+      - "images/**"
+      - "pyproject.toml"
+      - ".github/workflows/build-windows-exe.yml"
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install application and freezer
+        run: python -m pip install . pyinstaller
+      - name: Build executable
+        run: >-
+          python -m PyInstaller --noconfirm --clean --onefile
+          --name Protogen
+          --add-data "images:images"
+          --collect-all pygame
+          --collect-all cv2
+          --collect-all serial
+          __main__.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Protogen-Linux
+          path: dist/Protogen
+          if-no-files-found: error
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install application and freezer
+        run: python -m pip install . pyinstaller
+      - name: Build executable
+        run: >-
+          python -m PyInstaller --noconfirm --clean --onefile
+          --name Protogen
+          --add-data "images;images"
+          --collect-all pygame
+          --collect-all cv2
+          --collect-all serial
+          __main__.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Protogen-Windows
+          path: dist/Protogen.exe
+          if-no-files-found: error

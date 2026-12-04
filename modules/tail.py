@@ -1,3 +1,5 @@
+import sys
+
 import serial
 from serial.tools import list_ports
 
@@ -54,11 +56,17 @@ class _PygamePreview:
 
 class TailConnection:
     def __init__(self, preview=False):
-        arduino_ports = [
-            port
-            for port in list_ports.comports()
-            if port.device.startswith(("/dev/ttyACM0", "/dev/ttyACM1"))
-        ]
+        available_ports = list_ports.comports()
+        if sys.platform == "win32":
+            arduino_ports = [
+                port for port in available_ports if port.device.upper().startswith("COM")
+            ]
+        else:
+            arduino_ports = [
+                port
+                for port in available_ports
+                if port.device.startswith(("/dev/ttyACM0", "/dev/ttyACM1"))
+            ]
 
         if not arduino_ports:
             raise RuntimeError("No Arduino-style serial ports found. Check the USB connection.")

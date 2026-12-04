@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "protogen-code"
+version = "0.1.0"
+description = "Pygame controller for a serial LED tail"
+requires-python = ">=3.10"
+dependencies = [
+    "opencv-python",
+    "Pillow",
+    "pygame",
+    "pyserial",
+]
+
+[project.scripts]
+protogen = "modules.app:main"
+protogen-noscreen = "main_noscreen:main"
+
+[tool.setuptools]
+packages = ["modules", "images"]
+py-modules = ["main_noscreen"]
+
+[tool.setuptools.package-data]
+images = ["*.bmp", "*.gif", "*.kra", "*.png"]

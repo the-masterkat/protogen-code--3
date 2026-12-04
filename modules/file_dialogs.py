@@ -1,7 +1,22 @@
+import sys
 import subprocess
 
 
-def choose_file(title, file_filter):
+def choose_file(title, file_filter, tkinter_filetypes):
+    if sys.platform == "win32":
+        import tkinter
+        from tkinter import filedialog
+
+        root = tkinter.Tk()
+        root.withdraw()
+        try:
+            return (
+                filedialog.askopenfilename(title=title, filetypes=tkinter_filetypes)
+                or None
+            )
+        finally:
+            root.destroy()
+
     try:
         result = subprocess.run(
             [
@@ -30,11 +45,16 @@ def choose_file(title, file_filter):
 
 
 def choose_gif_file():
-    return choose_file("Select a GIF", "GIF files | *.gif")
+    return choose_file(
+        "Select a GIF",
+        "GIF files | *.gif",
+        (("GIF files", "*.gif"),),
+    )
 
 
 def choose_image_file():
     return choose_file(
         "Select an image",
         "Image files | *.png *.jpg *.jpeg *.bmp *.gif *.webp",
+        (("Image files", "*.png *.jpg *.jpeg *.bmp *.gif *.webp"),),
     )
